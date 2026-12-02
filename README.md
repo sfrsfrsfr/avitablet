@@ -39,7 +39,7 @@ The body size follows from the screen size, `GLASS_MARGIN` and
 | `avitablet.png`, `avitablet_NRM.png` | Body textures |
 | `avitablet_screen.obj` | Screen (AviTab device) |
 | `avitablet_screen.png`, `avitablet_screen_NRM.png` | Screen textures |
-| `xlua/avitablet/avitablet.lua` | xlua script: `avitablet/state` dataref, `avitablet/toggle` command |
+| `xlua/avitablet/avitablet.lua` | xlua script: `avitablet/state` dataref, `avitablet/toggle` command, saves and restores the state |
 | `install_tablet.py` | Installs the tablet into an aircraft; `--uninstall` removes it again |
 | `merge_tablet_manipulators.py` | Adds the tablet's click areas to the aircraft's cockpit OBJ (used by `install_tablet.py`) |
 | `preview.png` | Render of the model: front, top edge (button and ball), back |
@@ -193,7 +193,7 @@ writable array dataref, `avitablet/state[4]`:
 
 | Index | Meaning |
 |---|---|
-| `[0]` | visibility: 1 = shown (default), 0 = hidden; toggled by the ball and the show spot |
+| `[0]` | visibility: 1 = shown (default, if no state is saved), 0 = hidden; toggled by the ball and the show spot |
 | `[1]` | rotation x: tilt about the horizontal centre axis, −35 … +35°, **+ = top edge away from the pilot** (screen faces up) |
 | `[2]` | rotation y: rotation in the screen plane, 0 … 90°, **+ = clockwise** (seen by the pilot); 0 = landscape, 90 = portrait; dragged with the rotate spot |
 | `[3]` | rotation z: turn about the vertical centre axis, −35 … +35°, **+ = screen faces right** (seen by the pilot) |
@@ -234,8 +234,8 @@ drawn with `ATTR_draw_disable`.
 X-Plane has no such dataref, so `xlua/avitablet/avitablet.lua` creates it
 the same way as `generic_tablet.lua` (`create_dataref(..., "array[4]",
 fake_callback)`, the empty callback makes it writable; `[0]` is set to 1 at
-load). It also creates the command `avitablet/toggle`, which toggles
-`[0]`, and powers AviTab off at flight start (`avitab/panel_powered` = 0)
+load, before a saved state is restored, see "Saving the state"). It also creates the command `avitablet/toggle`, which toggles
+`[0]`, and powers AviTab off at flight start (`avitab/panel_powered` = 0).
 The aircraft needs xlua; the script goes to
 `<aircraft>/plugins/xlua/scripts/avitablet/avitablet.lua`.
 
@@ -292,6 +292,27 @@ The settings are `STATE_DATAREF`, `TILT_*`, `TURN_*`, `HANDLE_*`, `DRAG_PX`,
   pivot, so turning and tilting do not move it. While the tablet is
   visible it is not there, so it does not take clicks from the screen.
 - The command `avitablet/toggle` does the same from a key or button.
+
+### Saving the state
+
+`avitablet.lua` remembers the visibility, tilt, rotation and turn between
+flights, per aircraft folder:
+
+- **Saved** when the aircraft is unloaded (`aircraft_unload()`), to
+  `avitablet_state.txt` in the aircraft folder (next to the `.acf`, from
+  `sim/aircraft/view/acf_relative_path`). After a crash of X-Plane, the
+  changes since the aircraft was loaded are lost.
+- **Restored** when the aircraft is loaded (`aircraft_load()`). Values
+  outside their range are limited to it.
+- **Format:** one line with `[0]` to `[3]`, separated by single spaces,
+  e.g. `1 -12.50 90.00 8.00`. If the file is missing or the line does not
+  have four values, the defaults apply: shown, all angles 0.
+- A tablet that was hidden starts hidden: use the show spot or
+  `avitablet/toggle`.
+- **Reset:** delete `avitablet_state.txt` while the aircraft is not loaded
+  (otherwise it is written again at unload).
+- Not saved: the mount position (fixed in the OBJs) and the Avitab power,
+  which is off at every flight start.
 
 ## Installing in an aircraft
 
@@ -361,7 +382,7 @@ Other options, as in the generic tablet package:
 |---|---|
 | `--dry-run` | only shows what would be done |
 | `--identify-cockpit` | prints the cockpit object, its offsets and file, then exits |
-| `--uninstall` | restores the `*.pre_avitablet` backups of the `.acf` and the cockpit OBJ, deletes `objects/avitablet` and `plugins/xlua/scripts/avitablet` (and the xlua folders above it if they are empty) |
+| `--uninstall` | restores the `*.pre_avitablet` backups of the `.acf` and the cockpit OBJ, deletes `objects/avitablet` and `plugins/xlua/scripts/avitablet` (and the xlua folders above it if they are empty); `avitablet_state.txt` is not deleted |
 
 The `.acf` and the cockpit OBJ are backed up first (`*.pre_avitablet`).
 Running it again skips what is done. To move the tablet, restore
