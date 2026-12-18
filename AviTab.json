@@ -1,0 +1,9 @@
+{
+  "avionics_device": {
+    "id": "org.teamavitab.avitab",
+    "name": "Avitab",
+    "width": 800,
+    "height": 480,
+    "enabled": true
+  }
+}

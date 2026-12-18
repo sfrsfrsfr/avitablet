@@ -204,11 +204,12 @@ for m in (m_shell, m_glass, m_button, m_ball):  # show the texture in Blender to
     m.node_tree.links.new(t.outputs["Color"],
                           m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
 
-# screen = AviTab plugin device (ATTR_cockpit_device teamavitab ...)
+# screen = Avitab plugin device (ATTR_cockpit_device org.teamavitab.avitab ...),
+# the id from AviTab.json
 xs_ = m_screen.xplane
 xs_.cockpit_feature = 'device'
 xs_.device_name = 'Plugin Device'
-xs_.plugin_device = 'teamavitab'
+xs_.plugin_device = 'org.teamavitab.avitab'
 xs_.device_bus_1 = True
 xs_.device_lighting_channel = 1
 xs_.device_auto_adjust = True
@@ -388,7 +389,7 @@ sm.update()
 screen = bpy.data.objects.new("Tablet_AviTab", sm)
 sc.collection.objects.link(screen)
 ca = screen.xplane.customAttributes.add()       # clicks go to AviTab
-ca.name, ca.value = "ATTR_manip_device", "hand teamavitab"   # no tooltip
+ca.name, ca.value = "ATTR_manip_device", "hand org.teamavitab.avitab"   # no tooltip
 
 # ---- handles: invisible click boxes on the left/right side ---------------
 m_click = mat("Tablet_Click", (1.0, 0.3, 0.0), 0.5)

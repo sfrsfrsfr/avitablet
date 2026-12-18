@@ -4,7 +4,10 @@
 Adapted from the generic tablet package's install_tablet.py.
 
 1. Copies the tablet's textures and xlua script into the aircraft folder, and
-   writes the two tablet OBJs there, placed at --position (see below).
+   writes the two tablet OBJs there, placed at --position (see below). Copies
+   AviTab.json (Avitab's settings for this aircraft, e.g. its avionics device)
+   into the aircraft folder. The tablet is meant for aircraft without their
+   own Avitab integration, so an existing AviTab.json is overwritten.
 2. Adds the two tablet objects to the aircraft's .acf file, with the same
    position and rotation offsets as the aircraft's cockpit object, not
    "Clickable" (_obj_flags 9).
@@ -27,7 +30,7 @@ position. Run it again after an X-Plane update, because updates can replace
 the cockpit OBJ.
 
 --uninstall undoes the installation: it puts the *.pre_avitablet backups back
-in place of the .acf and the cockpit OBJ, and deletes the whole
+in place of the .acf and the cockpit OBJ, deletes AviTab.json and the whole
 objects/avitablet and plugins/xlua/scripts/avitablet folders, including any
 files you added to them. Then it deletes plugins/xlua/scripts, plugins/xlua
 and plugins, one after the other, as long as each is empty. Changes made to
@@ -103,6 +106,7 @@ INSTALL_DIRS = [OBJ_DIR, XLUA_SCRIPT_DIR]
 TEXTURES = ('avitablet.png', 'avitablet_NRM.png',
             'avitablet_screen.png', 'avitablet_screen_NRM.png')
 XLUA_SRC = Path('xlua/avitablet')
+JSON = ('AviTab.json',)        # Avitab's aircraft config, copied to the aircraft folder
 
 COUNT_RE = re.compile(r'^P _obja/count (\d+)\s*$')
 OBJ_RE = re.compile(r'^P _obja/(\d+)/(\w+) (.*)$')
@@ -228,16 +232,17 @@ class Acf:
 def package_files():
     objs = [PACKAGE_DIR / n for n in TABLET_OBJS]
     textures = [PACKAGE_DIR / n for n in TEXTURES]
-    missing = [p for p in objs + textures if not p.is_file()]
+    json = [PACKAGE_DIR / n for n in JSON]
+    missing = [p for p in objs + textures + json if not p.is_file()]
     if not (PACKAGE_DIR / XLUA_SRC).is_dir():
         missing.append(PACKAGE_DIR / XLUA_SRC)
     if missing:
         fail('package incomplete, missing %s' % ', '.join(map(str, missing)))
-    return objs, textures
+    return objs, textures, json
 
 
 def copy_files(aircraft, pos, dry_run):
-    objs, textures = package_files()
+    objs, textures, json = package_files()
     for src in objs:
         place(src, aircraft / OBJ_DIR / src.name, pos, dry_run)
     for src in textures:
@@ -245,9 +250,22 @@ def copy_files(aircraft, pos, dry_run):
         if not dry_run:
             (aircraft / OBJ_DIR).mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, aircraft / OBJ_DIR / src.name)
+    for src in json:
+        print('copy %s -> %s' % (src.name, aircraft))
+        if not dry_run:
+            shutil.copy2(src, aircraft / src.name)
     print('copy %s -> %s' % (XLUA_SRC, aircraft / XLUA_SCRIPT_DIR))
     if not dry_run:
         shutil.copytree(PACKAGE_DIR / XLUA_SRC, aircraft / XLUA_SCRIPT_DIR, dirs_exist_ok=True)
+
+
+def uninstall_json(aircraft, dry_run):
+    """Delete the installed Avitab config."""
+    for name in JSON:
+        if (aircraft / name).is_file():
+            print('delete %s' % name)
+            if not dry_run:
+                (aircraft / name).unlink()
 
 
 def uninstall(aircraft, acf, cockpit, dry_run):
@@ -276,6 +294,7 @@ def uninstall(aircraft, acf, cockpit, dry_run):
         print('restore %s -> %s' % (backup.name, path.name))
         if not dry_run:
             backup.replace(path)
+    uninstall_json(aircraft, dry_run)
     remove_files(aircraft, dry_run)
     print('dry run, nothing changed' if dry_run else
           'done - restart X-Plane or use "Reload aircraft and art"')
@@ -337,7 +356,7 @@ def main():
     if not (aircraft / 'plugins' / 'xlua').is_dir():
         fail('%s has no plugins/xlua folder; the tablet needs xlua' % aircraft)
 
-    objs, _ = package_files()
+    objs = package_files()[0]
     try:
         # check first, so that the OBJs and the click areas never end up at
         # different positions
